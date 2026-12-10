@@ -1,0 +1,6 @@
+Django>=5.1,<6.0
+qrcode[pil]>=8.0
+reportlab>=4.2
+python-dotenv>=1.0
+psycopg[binary]>=3.2
+gunicorn>=23.0

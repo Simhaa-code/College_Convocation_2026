@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-4">
+<div><h2 class="mb-1">Event monitoring dashboard</h2><div class="text-secondary">{{ event.name|default:"No event created" }} · Live refresh every 5 seconds</div></div>
+<div><button class="btn btn-primary" onclick="loadDashboard()">Refresh now</button><a class="btn btn-outline-primary" href="/admin/core/attendee/">Manage attendees</a></div>
+</div>
+<div id="error" class="alert alert-warning d-none"></div>
+<div class="row g-3 mb-4">
+{% for item in "Students registered,Parents expected,Present,Not checked in,Seats occupied,Seats unoccupied"|make_list %}{% endfor %}
+<div class="col-6 col-md-4 col-xl-2"><div class="card metric p-3"><div class="text-secondary small">Students registered</div><h2 id="students">—</h2></div></div>
+<div class="col-6 col-md-4 col-xl-2"><div class="card metric p-3"><div class="text-secondary small">Parents expected</div><h2 id="parents">—</h2></div></div>
+<div class="col-6 col-md-4 col-xl-2"><div class="card metric p-3"><div class="text-secondary small">Present</div><h2 class="text-success" id="present">—</h2></div></div>
+<div class="col-6 col-md-4 col-xl-2"><div class="card metric p-3"><div class="text-secondary small">Not checked in</div><h2 class="text-danger" id="absent">—</h2></div></div>
+<div class="col-6 col-md-4 col-xl-2"><div class="card metric p-3"><div class="text-secondary small">Seats occupied</div><h2 id="occupied">—</h2></div></div>
+<div class="col-6 col-md-4 col-xl-2"><div class="card metric p-3"><div class="text-secondary small">Seats unoccupied</div><h2 id="unoccupied">—</h2></div></div>
+</div>
+<div class="row g-3">
+<div class="col-xl-7"><div class="table-wrap"><div class="d-flex justify-content-between"><h5>Attendee register (first 500)</h5><button class="btn btn-sm btn-outline-secondary" onclick="loadAttendees()">Refresh list</button></div><div class="table-responsive"><table class="table table-sm table-hover align-middle"><thead><tr><th>Name</th><th>Student ID</th><th>Type</th><th>Seat</th><th>Parents</th><th>Attendance</th><th>Admit card</th><th>Email</th></tr></thead><tbody id="attendees"></tbody></table></div></div></div>
+<div class="col-xl-5"><div class="table-wrap"><h5>Latest gate scans</h5><div class="table-responsive"><table class="table table-sm"><thead><tr><th>Time</th><th>Name</th><th>ID</th><th>Gate</th></tr></thead><tbody id="scans"></tbody></table></div><hr><h6>Test email</h6><p class="small text-secondary">Set TEST_EMAIL_OVERRIDE in .env to your own address, then use the email button beside a student.</p><div class="small text-secondary">For local testing, the console email backend prints the message and attachment details in the server terminal.</div></div></div>
+</div>
+<script>
+async function loadDashboard(){
+ try{
+ const r=await fetch('/api/dashboard/'); const d=await r.json(); if(!r.ok)throw Error(d.error||'Dashboard unavailable');
+ ['students','parents','present','absent','occupied','unoccupied'].forEach((id,i)=>document.getElementById(id).textContent=[d.total_students,d.parents_expected,d.present,d.not_checked_in,d.occupied_seats,d.unoccupied_seats][i]);
+ document.getElementById('error').classList.add('d-none');
+ document.getElementById('scans').innerHTML=d.recent_scans.map(s=>`<tr><td>${new Date(s.checked_in_at).toLocaleTimeString()}</td><td>${esc(s.admission_pass__attendee__name)}</td><td>${esc(s.admission_pass__attendee__student_id)}</td><td>${esc(s.gate)}</td></tr>`).join('');
+ }catch(e){document.getElementById('error').textContent=e.message;document.getElementById('error').classList.remove('d-none');}
+}
+function esc(x){return String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+async function loadAttendees(){
+ const r=await fetch('/api/attendees/');const d=await r.json();
+ document.getElementById('attendees').innerHTML=d.attendees.map(a=>`<tr><td>${esc(a.name)}</td><td>${esc(a.student_id)}</td><td>${esc(a.type)}</td><td>${esc(a.seat)}</td><td>${a.parent_count}</td><td><span class="badge ${a.attendance==='PRESENT'?'bg-success':'bg-secondary'}">${a.attendance}</span></td><td><a target="_blank" href="/admit/${a.id}.pdf">PDF</a></td><td><button class="btn btn-sm btn-outline-primary" onclick="sendEmail(${a.id})">Send</button></td></tr>`).join('');
+}
+async function sendEmail(id){const r=await fetch('/api/email-test/',{method:'POST',headers:{'Content-Type':'application/json','X-CSRFToken':getCookie('csrftoken')},body:JSON.stringify({attendee_id:id})});const d=await r.json();alert(d.sent?`Email queued/sent to ${d.destination}`:(d.error||'Email failed'));}
+loadDashboard();loadAttendees();setInterval(loadDashboard,5000);setInterval(loadAttendees,15000);
+</script>
+{% endblock %}

@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="row justify-content-center"><div class="col-lg-7">
+<h2>Gate QR scanner</h2><p class="text-secondary">Sign in as a staff user. Allow camera access and scan the QR printed on an admit card.</p>
+<div class="card border-0 shadow-sm p-3">
+<label class="form-label">Gate</label><input id="gate" class="form-control mb-3" value="MAIN GATE">
+<div id="reader" style="width:100%;max-width:520px;margin:auto"></div>
+<div id="result" class="alert alert-secondary mt-3">Waiting for a QR code…</div>
+</div></div></div>
+<script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+<script>
+let busy=false;
+const scanner=new Html5Qrcode("reader");
+function show(status,data,cls){const el=document.getElementById('result');el.className='alert '+cls+' mt-3';el.innerHTML=`<strong>${status}</strong><br>${esc(data.message||'')}<br>${data.attendee?'<b>'+esc(data.attendee)+'</b>':''} ${data.student_id?'· '+esc(data.student_id):''} ${data.seat?'<br>Seat: '+esc(data.seat):''}`;}
+function esc(x){return String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+async function onScan(decoded){
+ if(busy)return;busy=true;
+ let token=decoded;
+ try{const u=new URL(decoded);token=u.searchParams.get('pass')||u.pathname.split('/').filter(Boolean).pop();}catch(e){}
+ try{
+ const r=await fetch('/api/scan/',{method:'POST',headers:{'Content-Type':'application/json','X-CSRFToken':getCookie('csrftoken')},body:JSON.stringify({token,gate:document.getElementById('gate').value})});
+ const d=await r.json();show(d.status,d,d.status==='PRESENT'?'alert-success':d.status==='ALREADY_CHECKED_IN'?'alert-warning':'alert-danger');
+ }catch(e){show('ERROR',{message:e.message},'alert-danger');}
+ setTimeout(()=>{busy=false;},2200);
+}
+scanner.start({facingMode:"environment"},{fps:10,qrbox:{width:250,height:250}},onScan).catch(e=>show('CAMERA ERROR',{message:e},'alert-danger'));
+</script>
+{% endblock %}
