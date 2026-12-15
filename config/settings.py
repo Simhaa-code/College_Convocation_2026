@@ -5,11 +5,18 @@ from dotenv import load_dotenv
 BASE_DIR = Path(__file__).resolve().parent.parent
 load_dotenv(BASE_DIR / ".env")
 SECRET_KEY = os.getenv("SECRET_KEY", "dev-only-change-me")
-DEBUG = os.getenv("DEBUG", "True").lower() == "true"
-ALLOWED_HOSTS = [x.strip() for x in os.getenv(
-    "ALLOWED_HOSTS",
-    "127.0.0.1,localhost,collegeconvocation2026.vercel.app,.vercel.app"
-).split(",") if x.strip()]
+DEBUG = os.getenv("DEBUG", "False").lower() == "true"
+
+
+def _build_allowed_hosts(configured_hosts: str, vercel_url: str) -> list[str]:
+    hosts = ["127.0.0.1", "localhost", "collegeconvocation2026.vercel.app"]
+    hosts.extend(host.strip() for host in configured_hosts.split(",") if host.strip())
+    if vercel_url.strip():
+        hosts.append(vercel_url.strip())
+    return list(dict.fromkeys(hosts))
+
+
+ALLOWED_HOSTS = _build_allowed_hosts(os.getenv("ALLOWED_HOSTS", ""), os.getenv("VERCEL_URL", ""))
 CSRF_TRUSTED_ORIGINS = [
     "https://collegeconvocation2026.vercel.app",
     "https://*.vercel.app",

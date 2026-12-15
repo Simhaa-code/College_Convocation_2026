@@ -1,6 +1,24 @@
-from django.test import TestCase, Client
+from django.test import Client, SimpleTestCase, TestCase
 from django.contrib.auth import get_user_model
+from config.settings import _build_allowed_hosts
 from .models import Event, Attendee, Seat, Allocation, AdmissionPass, Attendance
+
+
+class AllowedHostsSettingsTests(SimpleTestCase):
+    def test_vercel_and_configured_hosts_are_merged(self):
+        hosts = _build_allowed_hosts("localhost,custom.example.com", "preview.vercel.app")
+
+        self.assertEqual(
+            hosts,
+            [
+                "127.0.0.1",
+                "localhost",
+                "collegeconvocation2026.vercel.app",
+                "custom.example.com",
+                "preview.vercel.app",
+            ],
+        )
+
 
 class AttendanceFlowTests(TestCase):
     def setUp(self):
